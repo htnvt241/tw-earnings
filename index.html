@@ -92,7 +92,7 @@ td.mk,th.mk{text-align:left;padding-left:10px;padding-right:6px;white-space:nowr
 </main>
 <script>
 const $=s=>document.querySelector(s);
-let recs=[],hist={},S={},info={},R={},basis='single',sk='announced',sd=-1,openId=null;const wins=new Map();let zTop=50;
+let recs=[],hist={},ovr={},S={},info={},R={},basis='single',sk='announced',sd=-1,openId=null;const wins=new Map();let zTop=50;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const pct=v=>v==null?'—':v.toFixed(1)+'%';
 const shift=(l,d)=>{let y=+l.slice(0,4),q=+l[5]+d;while(q<1){q+=4;y--}while(q>4){q-=4;y++}return y+'Q'+q};
@@ -104,7 +104,10 @@ function prepare(){
     h.g.forEach((g,k)=>{const o=h.o[k];if(g!=null||o!=null)S[c][shift(h.l,-k)]={gm:g,om:o,approx:false}})});
   recs.forEach(r=>{const l=r.year+'Q'+r.quarter;R[r.code+'|'+l]=r;
     info[r.code]=Object.assign({industry:''},info[r.code],{name:r.name,market:r.market});
-    if(r.q&&!(r.q.approx&&S[r.code]&&S[r.code][l])){S[r.code]=S[r.code]||{};S[r.code][l]={gm:ratio(r.q.gp,r.q.rev),om:ratio(r.q.op,r.q.rev),approx:!!r.q.approx}}})}
+    if(r.q&&!(r.q.approx&&S[r.code]&&S[r.code][l])){S[r.code]=S[r.code]||{};S[r.code][l]={gm:ratio(r.q.gp,r.q.rev),om:ratio(r.q.op,r.q.rev),approx:!!r.q.approx}}});
+  // 手動修正（data/overrides.json）優先於 XQ 與公告推算
+  Object.entries(ovr).forEach(([c,qs])=>Object.entries(qs).forEach(([l,v])=>{S[c]=S[c]||{};const o=S[c][l]||{};
+    S[c][l]={gm:v.gm!=null?v.gm:o.gm,om:v.om!=null?v.om:o.om,approx:false}}))}
 function labels(){const s=new Set(recs.map(r=>r.year+'Q'+r.quarter));
   Object.values(S).forEach(m=>Object.keys(m).forEach(l=>s.add(l)));return[...s].sort().reverse()}
 function ext(code,l,key){const m=S[code];if(!m)return'';const e=m[l];if(!e||e[key]==null)return'';const c=e[key];let hi=c>=0,lo=true;
@@ -151,6 +154,13 @@ const CW=640,CH=360;
 function chartSVG(code,P){
   const W=CW,H=CH,L=52,Rt=14,T=40,n=9,RH=22,TT=H-3*RH-6,PB=TT-12,sp=(W-L-Rt)/n,m=S[code]||{};
   const pts=[...Array(n)].map((_,i)=>{const l=shift(P,i-8),e=m[l];return{l,gm:e?e.gm:null,om:e?e.om:null,ap:!!(e&&e.approx),eg:ext(code,l,'gm'),eo:ext(code,l,'om')}});
+  // 圖上看不到的缺資料季別（早於第 1 季）：會讓某些點無法判斷新高／新低
+  const inWin=new Set(pts.map(p=>p.l)),miss=new Set();
+  pts.forEach(p=>['gm','om'].forEach(k=>{if(p[k]==null)return;
+    for(let j=1;j<8;j++){const l=shift(p.l,-j),e=m[l];if((!e||e[k]==null)&&!inWin.has(l))miss.add(l)}}));
+  const ms=[...miss].sort(),grp=[];ms.forEach(l=>{const t=grp[grp.length-1];if(t&&shift(t[1],1)===l)t[1]=l;else grp.push([l,l])});
+  const note=grp.length?'缺 '+grp.map(([a,b])=>a===b?a:a+'～'+b).join('、')+' 數據，部分季別無法判斷新高／新低':'';
+  const H2=H+(note?18:0);chartSVG.h=H2;
   const vals=pts.flatMap(p=>[p.gm,p.om]).filter(v=>v!=null);
   if(!vals.length)return`<p class="na" style="padding:12px">近 9 季沒有可畫圖的資料。</p>`;
   const pad=(Math.max(...vals)-Math.min(...vals))*.12||5,lo=Math.min(...vals)-pad,hi=Math.max(...vals)+pad;
@@ -176,7 +186,8 @@ function chartSVG(code,P){
       tb+=`<text x="${X(i)}" y="${TT+r*RH+15}" text-anchor="middle" style="${st};font-size:12px">${v==null?'—':(p.ap?'≈':'')+v.toFixed(1)+'%'}</text>`})});
   const lg=`<line class="l1" x1="${L}" x2="${L+18}" y1="14" y2="14" stroke-width="2.2"/><text x="${L+23}" y="18">毛利率</text><line class="l2" x1="${L+84}" x2="${L+102}" y1="14" y2="14" stroke-width="2.2"/><text x="${L+107}" y="18">營業利益率</text>
 <circle class="ringH" cx="${W-150}" cy="14" r="6"/><text x="${W-139}" y="18">創8季新高</text><circle class="ringL" cx="${W-70}" cy="14" r="6"/><text x="${W-59}" y="18">新低</text>`;
-  return`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc((info[code]||{}).name||code)}近9季毛利率與營業利益率趨勢圖與數值表">${lg}${g}${line('gm','l1','eg')}${line('om','l2','eo')}${tb}</svg>`}
+  const nt=note?`<text x="${L}" y="${H+10}" style="fill:var(--sub);font-size:11px">${note}</text>`:'';
+  return`<svg viewBox="0 0 ${W} ${H2}" role="img" aria-label="${esc((info[code]||{}).name||code)}近9季毛利率與營業利益率趨勢圖與數值表">${lg}${g}${line('gm','l1','eg')}${line('om','l2','eo')}${tb}${nt}</svg>`}
 function setPressed(id,v){const b=document.querySelector('.ico[data-chart="'+id+'"]');if(b)b.setAttribute('aria-pressed',String(v))}
 function closeWin(id){const w=wins.get(id);if(!w)return;w.remove();wins.delete(id);setPressed(id,false)}
 function openWin(id){
@@ -184,10 +195,10 @@ function openWin(id){
   const mobile=innerWidth<720;if(mobile)[...wins.keys()].forEach(closeWin);
   const [code,P]=id.split('|'),n=wins.size,w=Math.min(710,innerWidth-24);
   const el=document.createElement('div');el.className='win';el.style.zIndex=++zTop;
-  el.style.width=w+'px';el.style.height=Math.round(w*CH/CW)+52+'px';
+  el.style.width=w+'px';const svg=chartSVG(code,P);el.style.height=Math.round(w*(chartSVG.h||CH)/CW)+52+'px';
   el.style.left=Math.max(8,Math.min(innerWidth-w-8,140+n*28))+'px';el.style.top=Math.max(8,80+n*28)+'px';
   const nm=esc((info[code]||{}).name||code);
-  el.innerHTML=`<div class="wh"><span><b>${nm}</b> ${code}　近 9 季單季（${shift(P,-8).slice(0,4)} Q${shift(P,-8)[5]} 至 ${P.slice(0,4)} Q${P[5]}）</span><button class="x" aria-label="關閉">×</button></div><div class="wb">${chartSVG(code,P)}</div>`;
+  el.innerHTML=`<div class="wh"><span><b>${nm}</b> ${code}　近 9 季單季（${shift(P,-8).slice(0,4)} Q${shift(P,-8)[5]} 至 ${P.slice(0,4)} Q${P[5]}）</span><button class="x" aria-label="關閉">×</button></div><div class="wb">${svg}</div>`;
   const hd=el.querySelector('.wh');
   el.addEventListener('pointerdown',()=>{el.style.zIndex=++zTop});
   el.querySelector('.x').addEventListener('click',()=>closeWin(id));
@@ -228,8 +239,8 @@ document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{basis=b.datas
   document.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed',x===b));render()});
 $('#date').onchange=render;$('#hi').onchange=()=>{syncGap();render()};$('#gap').onchange=render;$('#q').oninput=render;
 const getJ=(u,opt)=>fetch(u,{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error(u+' HTTP '+r.status);return r.json()}).catch(e=>{if(opt)return null;throw e});
-Promise.all([getJ('data/earnings.json'),getJ('data/history.json',true)]).then(([j,h])=>{
-  recs=j.records;hist=(h&&h.companies)||{};prepare();
+Promise.all([getJ('data/earnings.json'),getJ('data/history.json',true),getJ('data/overrides.json',true)]).then(([j,h,o])=>{
+  recs=j.records;hist=(h&&h.companies)||{};ovr=(o&&o.companies)||{};prepare();
   const ls=labels(),latest=recs.map(r=>r.year+'Q'+r.quarter).sort().reverse()[0]||ls[0];
   syncGap();
   $('#date').innerHTML=ls.map(l=>`<option value="${l}"${l===latest?' selected':''}>${l.slice(0,4)} Q${l[5]}</option>`).join('');
