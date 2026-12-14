@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """抓取證交所 OpenAPI 的重大訊息，篩出「第31款」財報公告，
-解析營業收入、營業毛利、營業利益，累積存到 data/earnings.json。
+解析營業收入、營業毛利、營業利益、基本每股盈餘（EPS），累積存到 data/earnings.json。
 
 用法：
     python fetch_earnings.py                 # 從 OpenAPI 抓取
@@ -65,7 +65,7 @@ def clock(s):
 
 def num(text):
     """'(85,996)' / '-39,694' / '4993156' / '新台幣646,154仟元' -> 數字；不適用 -> None"""
-    t = re.sub(r"新台幣|新臺幣|NT\$|\$|仟元|千元|元|,|\s", "", text or "")
+    t = re.sub(r"新台幣|新臺幣|NT\$|\$|仟元|千元|元|,|\s", "", (text or "").replace("－", "-").replace("（", "(").replace("）", ")"))
     if not re.fullmatch(r"\(?-?\d+(?:\.\d+)?\)?", t):
         return None
     v = float(t.strip("()").lstrip("-"))
@@ -76,6 +76,22 @@ def num(text):
 def item(body, n):
     m = re.search(rf"(?m)^\s*{n}\.[^\r\n:：]*[:：]\s*([^\r\n]*)", body)
     return num(m.group(1)) if m else None
+
+
+def eps_item(body):
+    """內文裡「基本每股盈餘」那一項（年初累計，元）。各公司項次不一定相同，所以用名稱找，不用項次。"""
+    rows = re.findall(r"(?m)^\s*\d+\.([^\r\n:：]*)[:：]\s*([^\r\n]*)", body)
+    rows = [(k, v) for k, v in rows if re.search("每股(盈餘|盈虧|損益|純益)", k) and "稀釋" not in k]
+    rows.sort(key=lambda kv: "基本" not in kv[0])  # 有寫「基本」的優先
+    return num(rows[0][1]) if rows else None
+
+
+def eps_field(rec):
+    """損益表資料集的「基本每股盈餘（元）」欄位（上市、上櫃欄位名稱寫法可能略有不同）。"""
+    for k, v in rec.items():
+        if "基本每股盈餘" in k:
+            return num(str(v))
+    return None
 
 
 def parse(rec, market):
@@ -112,6 +128,7 @@ def parse(rec, market):
         "rev": rev,
         "gp": gp,
         "op": op,
+        "eps": eps_item(body),
     }, None
 
 
@@ -143,6 +160,7 @@ def parse_income(rec, market):
         "gp": gp,
         "gp_net": gp_net,
         "op": num(str(rec.get("營業利益（損失）", ""))),
+        "eps": eps_field(rec),
     }, None
 
 
@@ -155,10 +173,46 @@ def load_seed():
     return {c: v["s"] for c, v in comp.items() if v.get("s")}
 
 
-def add_single_quarter(records, seed=None):
-    """單季 = 本季累計 - 上季累計。上季累計來自我們存的紀錄，或 history.json 的種子（標 approx）。"""
+def load_fm():
+    """data/fm_hist.json：FinMind 回補的單季資料 {代號: {"2026Q2": [營收, 毛利, 營業利益（仟元）, EPS（元）]}}。"""
+    p = OUT.parent / "fm_hist.json"
+    if not p.exists():
+        return {}
+    comp = json.loads(p.read_text(encoding="utf-8")).get("companies", {})
+    return {c: v.get("q", {}) for c, v in comp.items()}
+
+
+def single_eps(r, prev, fq):
+    """單季 EPS（元）與是否為推算值。
+    優先順序：FinMind 該季單季數字 > 本季累計減上季累計（自己存的） > 本季累計減 FinMind 前幾季單季加總（推算，標 approx）。"""
+    y, q, cum = r["year"], r["quarter"], r.get("eps")
+    fv = (fq.get(f"{y}Q{q}") or [None] * 4)[3]
+    if fv is not None:
+        return fv, False
+    if cum is None:
+        return None, False
+    if q == 1:
+        return cum, False
+    if prev and prev.get("eps") is not None:
+        return round(cum - prev["eps"], 2), False
+    before = [(fq.get(f"{y}Q{k}") or [None] * 4)[3] for k in range(1, q)]
+    if all(v is not None for v in before):
+        return round(cum - sum(before), 2), True
+    return None, False
+
+
+def add_single_quarter(records, seed=None, fm=None):
+    """單季 = 本季累計 - 上季累計。上季累計來自我們存的紀錄，或 history.json 的種子（標 approx）。
+    單季 EPS 另存在 eps_q（推算時 eps_q_approx = True）。"""
     seed = load_seed() if seed is None else seed
+    fm = load_fm() if fm is None else fm
     by = {(r["code"], r["year"], r["quarter"]): r for r in records.values()}
+    for r in records.values():
+        prev = by.get((r["code"], r["year"], r["quarter"] - 1))
+        r["eps_q"], approx = single_eps(r, prev, fm.get(r["code"], {}))
+        r.pop("eps_q_approx", None)
+        if approx:
+            r["eps_q_approx"] = True
     for r in records.values():
         cur = {"rev": r["rev"], "gp": r["gp"], "op": r["op"]}
         if r["quarter"] == 1:
@@ -240,6 +294,8 @@ def main():
             old = records.get(data["id"])
             if old is None or data["announced"] >= (old["announced"] or ""):  # 更正公告以最新為準
                 new += old is None
+                if old and data["eps"] is None:
+                    data["eps"] = old.get("eps")  # 公告沒寫 EPS 時，保留先前（損益表）的數字
                 records[data["id"]] = data
 
     for market, rows in income:  # 損益表只補「重大訊息沒有的」，有公告時間的資料優先
@@ -254,9 +310,12 @@ def main():
             if old is None or old["announced"] is None:
                 new += old is None
                 records[data["id"]] = data
-            elif data["gp"] is not None:
-                old["gp"] = data["gp"]  # 以損益表的正式數字為準
-                old["gp_net"] = data["gp_net"]
+            else:
+                if data["gp"] is not None:
+                    old["gp"] = data["gp"]  # 以損益表的正式數字為準
+                    old["gp_net"] = data["gp_net"]
+                if data["eps"] is not None:
+                    old["eps"] = data["eps"]
 
     add_single_quarter(records)
     out = {
