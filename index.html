@@ -23,17 +23,17 @@ button:focus-visible,select:focus-visible,input:focus-visible,th:focus-visible{o
 .stats div{font-size:13px;color:var(--sub)}
 .stats b{display:block;font-size:24px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
 .wrap{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:8px}
-table{width:100%;border-collapse:collapse;min-width:1200px;font-variant-numeric:tabular-nums}
+table{width:100%;border-collapse:collapse;min-width:1200px;table-layout:fixed;font-variant-numeric:tabular-nums}
 th{font-size:13px;font-weight:500;color:var(--sub);text-align:left;padding:10px 12px;cursor:pointer;white-space:nowrap;user-select:none}
 th.r,td.r{text-align:right}
 th.grp{text-align:center;cursor:default;padding-bottom:0;color:var(--ink)}th.grp span{display:block;border-bottom:1px solid var(--line);padding-bottom:4px}
-thead tr:first-child th[rowspan]{vertical-align:bottom}
+thead tr:first-child th[rowspan]{vertical-align:middle}
 th.n,td.n{padding-left:8px;padding-right:8px}th.gs,td.gs{border-left:1px solid var(--line)}
 td{padding:10px 12px;border-top:1px solid var(--line)}
 tr.row{cursor:pointer}
 tr.row:hover{background:var(--hover)}
 .code{color:var(--sub);margin-left:4px}
-.tag{font-size:12px;color:var(--sub);margin-left:6px}
+.tag{font-size:12px;color:var(--sub);margin-left:6px;white-space:nowrap;display:inline-block}
 .m{display:inline-block;min-width:54px;text-align:right}
 .track{display:inline-block;width:56px;height:6px;margin-left:8px;border-radius:3px;background:var(--bar-bg);vertical-align:middle;overflow:hidden}
 .track i{display:block;height:100%;background:var(--bar)}
@@ -78,6 +78,8 @@ td.mk,th.mk{text-align:left;padding-left:10px;padding-right:6px;white-space:nowr
   <div class="stats" id="stats"></div>
   <div class="wrap">
     <table id="tbl">
+      <!-- 固定欄寬：切換單季／累計時各欄位置不變；公司欄用剩下的寬度 -->
+      <colgroup><col style="width:130px"><col style="width:150px"><col><col style="width:100px"><col style="width:78px"><col style="width:78px"><col style="width:100px"><col style="width:78px"><col style="width:84px"><col style="width:90px"><col style="width:90px"></colgroup>
       <thead><tr>
         <th data-k="announced" rowspan="2" tabindex="0">公告時間</th>
         <th data-k="mk" class="mk" rowspan="2" tabindex="0" title="近8季（含當季）創新高／新低標記，點可排序">毛/營</th>
