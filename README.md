@@ -46,7 +46,11 @@
 排程（台灣時間）：
 
 - `update-earnings`：每 4 小時第 47 分鐘（台灣時間 02:47、06:47、10:47、14:47、18:47、22:47，抓官方 OpenAPI）。
-- `update-mops`：每天 12:23 到 23:23，每小時第 23 分鐘，抓 MOPS 即時重大訊息。
+- `update-mops`：抓 MOPS 即時重大訊息。
+  - **主要：cron-job.org**「毛利率即時」，每天 12～23 時的 5 分、35 分呼叫 GitHub 的手動觸發（`workflow_dispatch`）：`POST https://api.github.com/repos/htnvt241/tw-earnings/actions/workflows/mops.yml/dispatches`，內容 `{"ref":"main"}`。
+  - 備援：GitHub 自己的排程，每天 12:23 到 23:23 每小時一次，但常延遲或漏跑（見下方說明）。
+  - 權杖名稱 `tw-data-cron`（Fine-grained，只開 Actions 讀寫，和 tw-revenue-watch、tw-stock-data 共用），存在 cron-job.org，不在這個儲存庫。權杖到期或刪除時，cron-job.org 會收到 401，只剩備援排程。
+  - 改用原因：2026-12-08～12-26 共 19 天，GitHub 排程應跑 228 次，實際只跑 28 次。MOPS 即時清單午夜會清空，太晚跑會漏掉當天公告，要等隔天 OpenAPI 補上。
 
 兩個工作共用同一個排程群組，不會同時修改檔案。也可以在 Actions 分頁手動執行（Run workflow）。
 
