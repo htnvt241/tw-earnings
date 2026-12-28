@@ -48,6 +48,7 @@ td.mk,th.mk{text-align:left;padding-left:10px;padding-right:6px;white-space:nowr
 .mkc{display:flex;align-items:center;gap:6px}.mkt{font-size:12px;color:var(--sub);line-height:1.35}
 .ico{border:0;background:none;padding:0;width:72px;height:30px;display:inline-flex;align-items:center;justify-content:center;margin-left:6px;cursor:pointer;color:var(--sub);vertical-align:middle;border-radius:4px}
 .ico:hover,.ico[aria-pressed=true]{color:var(--bar);background:var(--hover)}
+.fin{display:inline-flex;align-items:center;justify-content:center;width:34px;height:30px;color:var(--sub);vertical-align:middle;border-radius:4px}.fin:hover{color:var(--bar);background:var(--hover)}.fin:focus-visible{outline:2px solid var(--bar);outline-offset:-2px}
 .win{position:fixed;display:flex;flex-direction:column;min-width:300px;min-height:190px;resize:both;overflow:hidden;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.28)}
 .wh{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px 6px 12px;background:var(--hover);border-bottom:1px solid var(--line);cursor:move;font-size:13px;user-select:none;touch-action:none}
 .x{border:0;background:none;color:var(--sub);font-size:20px;line-height:1;width:28px;height:26px;border-radius:4px;cursor:pointer}
@@ -105,6 +106,7 @@ td.mk,th.mk{text-align:left;padding-left:10px;padding-right:6px;white-space:nowr
 </main>
 <script>
 const $=s=>document.querySelector(s);
+const FIN='https://htnvt241.github.io/value-line-report/?view=fin&t='; // 價值線報告站的「財報圖表」，網址格式見該 repo docs/財報圖表-規格.md
 let recs=[],hist={},ovr={},fmh={},E={},S={},info={},R={},basis='single',sk='announced',sd=-1,openId=null;const wins=new Map();let zTop=50;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const pct=v=>v==null?'—':v.toFixed(1)+'%';
@@ -259,13 +261,13 @@ function render(){
   $('#tb').innerHTML=rows.map(x=>{const r=x.rec,id=x.code+'|'+P,det=openId===id,ap=x.cur&&x.cur.approx;
     const t=r?(r.announced?r.announced.slice(5,16):'<span class="na">較早公告</span>'):'<span class="na">—</span>';
     return`<tr class="row" data-id="${id}"><td>${t}</td><td class="mk">${mkCell(x,P)}</td>
-<td><b>${esc(x.inf.name||'')}</b><span class="code">${x.code}</span><button class="ico" data-chart="${id}" aria-pressed="${wins.has(id)}" title="看近9季毛利率與營益率趨勢圖" aria-label="趨勢圖"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M2 13V3M2 13h12M4.5 10l3-3.5 2.5 2L14 4"/></svg></button><span class="tag">${x.inf.market||''}${x.inf.industry?'・'+esc(x.inf.industry):''}${r&&r.kind?'・'+r.kind:''}</span></td>
+<td><b>${esc(x.inf.name||'')}</b><span class="code">${x.code}</span><button class="ico" data-chart="${id}" aria-pressed="${wins.has(id)}" title="看近9季毛利率與營益率趨勢圖" aria-label="趨勢圖"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M2 13V3M2 13h12M4.5 10l3-3.5 2.5 2L14 4"/></svg></button><a class="fin" href="${FIN}${x.code}" target="_blank" rel="noopener" title="看財報圖表（6 張圖，開新分頁）" aria-label="${esc(x.inf.name||x.code)}的財報圖表"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" pointer-events="none"><rect x="2" y="8" width="3" height="6" rx=".6"/><rect x="6.5" y="4.5" width="3" height="9.5" rx=".6"/><rect x="11" y="2" width="3" height="12" rx=".6"/></svg></a><span class="tag">${x.inf.market||''}${x.inf.industry?'・'+esc(x.inf.industry):''}${r&&r.kind?'・'+r.kind:''}</span></td>
 <td class="r n gs">${cell(x.gm,x.fin,ap)}</td><td class="r n">${chg(x.yoy)}</td><td class="r n">${chg(x.qoq)}</td>
 <td class="r n gs">${cell(x.om,x.fin,ap)}</td><td class="r n">${chg(x.oyoy)}</td>
 <td class="r n gs">${ecell(x.eps,x.fin,x.eap)}</td><td class="r n">${gcell(x.eyoy)}</td><td class="r n">${gcell(x.eqoq)}</td>
 </tr>`+
 (det?`<tr class="detail"><td colspan="11">${r?`<span>營業收入 ${r.rev==null?'—':r.rev.toLocaleString()}</span><span>營業毛利 ${r.gp==null?'—':r.gp.toLocaleString()}</span><span>營業利益 ${r.op==null?'—':r.op.toLocaleString()}</span><span>單位：仟元（年初累計）</span><span>基本每股盈餘 ${r.eps==null?'—':r.eps+' 元'}（年初累計）</span><br>${esc(r.subject||'')}`:'此期間沒有近期公告的累計金額；數字來自 XQ 歷史資料。'}</td></tr>`:'')}).join('')}
-$('#tb').onclick=e=>{const b=e.target.closest('.ico');if(b){openWin(b.dataset.chart);return}
+$('#tb').onclick=e=>{if(e.target.closest('a'))return;const b=e.target.closest('.ico');if(b){openWin(b.dataset.chart);return}
   const t=e.target.closest('tr.row');if(!t)return;openId=openId===t.dataset.id?null:t.dataset.id;render()};
 document.querySelectorAll('th[data-k]').forEach(h=>{const f=()=>{const k=h.dataset.k;if(sk===k)sd=-sd;else{sk=k;sd=k==='code'?1:-1}render()};
   h.onclick=f;h.onkeydown=e=>{if(e.key==='Enter')f()}});
