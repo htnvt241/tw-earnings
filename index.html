@@ -32,8 +32,10 @@ th.n,td.n{padding-left:8px;padding-right:8px}th.gs,td.gs{border-left:1px solid v
 td{padding:10px 12px;border-top:1px solid var(--line)}
 tr.row{cursor:pointer}
 tr.row:hover{background:var(--hover)}
-.code{color:var(--sub);margin-left:4px}
-.tag{font-size:12px;color:var(--sub);margin-left:6px;white-space:nowrap;display:inline-block}
+.co{display:grid;grid-template-columns:40px 106px 30px 30px minmax(0,1fr);column-gap:4px;align-items:center}
+tr.row>td:first-child,.co b{white-space:nowrap}.code{color:var(--sub)}
+.tag{font-size:12px;line-height:1.4;color:var(--sub);word-break:keep-all}
+@media(max-width:1420px){.co .tag{grid-column:2/-1}}
 .m{display:inline-block;min-width:54px;text-align:right}
 .track{display:inline-block;width:56px;height:6px;margin-left:8px;border-radius:3px;background:var(--bar-bg);vertical-align:middle;overflow:hidden}
 .track i{display:block;height:100%;background:var(--bar)}
@@ -46,9 +48,9 @@ tr.row:hover{background:var(--hover)}
 select:disabled{opacity:.5;cursor:not-allowed}
 td.mk,th.mk{text-align:left;padding-left:10px;padding-right:6px;white-space:nowrap}
 .mkc{display:flex;align-items:center;gap:6px}.mkt{font-size:12px;color:var(--sub);line-height:1.35}
-.ico{border:0;background:none;padding:0;width:72px;height:30px;display:inline-flex;align-items:center;justify-content:center;margin-left:6px;cursor:pointer;color:var(--sub);vertical-align:middle;border-radius:4px}
+.ico{border:0;background:none;padding:0;width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;color:var(--sub);vertical-align:middle;border-radius:4px}
 .ico:hover,.ico[aria-pressed=true]{color:var(--bar);background:var(--hover)}
-.fin{display:inline-flex;align-items:center;justify-content:center;width:34px;height:30px;color:var(--sub);vertical-align:middle;border-radius:4px}@media(max-width:1400px){.ico{width:36px;margin-left:2px}.fin{width:32px}}.fin:hover{color:var(--bar);background:var(--hover)}.fin:focus-visible{outline:2px solid var(--bar);outline-offset:-2px}
+.fin{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;color:var(--sub);vertical-align:middle;border-radius:4px}.fin:hover{color:var(--bar);background:var(--hover)}.fin:focus-visible{outline:2px solid var(--bar);outline-offset:-2px}
 .win{position:fixed;display:flex;flex-direction:column;min-width:300px;min-height:190px;resize:both;overflow:hidden;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.28)}
 .wh{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px 6px 12px;background:var(--hover);border-bottom:1px solid var(--line);cursor:move;font-size:13px;user-select:none;touch-action:none}
 .x{border:0;background:none;color:var(--sub);font-size:20px;line-height:1;width:28px;height:26px;border-radius:4px;cursor:pointer}
@@ -80,7 +82,7 @@ td.mk,th.mk{text-align:left;padding-left:10px;padding-right:6px;white-space:nowr
   <div class="wrap">
     <table id="tbl">
       <!-- 固定欄寬：切換單季／累計時各欄位置不變；公司欄用剩下的寬度 -->
-      <colgroup><col style="width:130px"><col style="width:150px"><col><col style="width:100px"><col style="width:78px"><col style="width:78px"><col style="width:100px"><col style="width:78px"><col style="width:84px"><col style="width:90px"><col style="width:90px"></colgroup>
+      <colgroup><col style="width:122px"><col style="width:140px"><col><col style="width:100px"><col style="width:78px"><col style="width:78px"><col style="width:100px"><col style="width:78px"><col style="width:84px"><col style="width:90px"><col style="width:90px"></colgroup>
       <thead><tr>
         <th data-k="announced" rowspan="2" tabindex="0">公告時間</th>
         <th data-k="mk" class="mk" rowspan="2" tabindex="0" title="近8季（含當季）創新高／新低標記，點可排序">毛/營</th>
@@ -261,7 +263,7 @@ function render(){
   $('#tb').innerHTML=rows.map(x=>{const r=x.rec,id=x.code+'|'+P,det=openId===id,ap=x.cur&&x.cur.approx;
     const t=r?(r.announced?r.announced.slice(5,16):'<span class="na">較早公告</span>'):'<span class="na">—</span>';
     return`<tr class="row" data-id="${id}"><td>${t}</td><td class="mk">${mkCell(x,P)}</td>
-<td><b>${esc(x.inf.name||'')}</b><span class="code">${x.code}</span><button class="ico" data-chart="${id}" aria-pressed="${wins.has(id)}" title="看近9季毛利率與營益率趨勢圖" aria-label="趨勢圖"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M2 13V3M2 13h12M4.5 10l3-3.5 2.5 2L14 4"/></svg></button><a class="fin" href="${FIN}${x.code}" target="_blank" rel="noopener" title="看財報圖表（6 張圖，開新分頁）" aria-label="${esc(x.inf.name||x.code)}的財報圖表"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" pointer-events="none"><rect x="2" y="8" width="3" height="6" rx=".6"/><rect x="6.5" y="4.5" width="3" height="9.5" rx=".6"/><rect x="11" y="2" width="3" height="12" rx=".6"/></svg></a><span class="tag">${x.inf.market||''}${x.inf.industry?'・'+esc(x.inf.industry):''}${r&&r.kind?'・'+r.kind:''}</span></td>
+<td><div class="co"><span class="code">${x.code}</span><b>${esc(x.inf.name||'')}</b><button class="ico" data-chart="${id}" aria-pressed="${wins.has(id)}" title="看近9季毛利率與營益率趨勢圖" aria-label="趨勢圖"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M2 13V3M2 13h12M4.5 10l3-3.5 2.5 2L14 4"/></svg></button><a class="fin" href="${FIN}${x.code}" target="_blank" rel="noopener" title="看財報圖表（6 張圖，開新分頁）" aria-label="${esc(x.inf.name||x.code)}的財報圖表"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" pointer-events="none"><rect x="2" y="8" width="3" height="6" rx=".6"/><rect x="6.5" y="4.5" width="3" height="9.5" rx=".6"/><rect x="11" y="2" width="3" height="12" rx=".6"/></svg></a><span class="tag">${[x.inf.market,...(x.inf.industry||'').split('・'),r&&r.kind].filter(Boolean).map(esc).join('・<wbr>')}</span></div></td>
 <td class="r n gs">${cell(x.gm,x.fin,ap)}</td><td class="r n">${chg(x.yoy)}</td><td class="r n">${chg(x.qoq)}</td>
 <td class="r n gs">${cell(x.om,x.fin,ap)}</td><td class="r n">${chg(x.oyoy)}</td>
 <td class="r n gs">${ecell(x.eps,x.fin,x.eap)}</td><td class="r n">${gcell(x.eyoy)}</td><td class="r n">${gcell(x.eqoq)}</td>
