@@ -17,4 +17,5 @@
 ## 這裡依賴的其他網站
 
 - 每家公司旁的柱狀圖示連到 value-line-report：`?view=fin&t=代號`（index.html 的常數 FIN）。
-- 共用財報在 `htnvt241/tw-stock-data`，日後 fm_hist.json 要改讀那邊（見 STATUS.md 待辦）。
+- 歷史財報讀 `htnvt241/tw-stock-data` 的 `data/financials/co/`（fetch_shared.py → data/fin_hist.json，2027-01-02 起）。不要另外新增抓財報的程式。
+- 測試：`python -m unittest discover -s tests`
