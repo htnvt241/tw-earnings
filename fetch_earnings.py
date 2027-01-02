@@ -173,18 +173,27 @@ def load_seed():
     return {c: v["s"] for c, v in comp.items() if v.get("s")}
 
 
+def finance_codes():
+    p = OUT.parent / "history.json"
+    comp = json.loads(p.read_text(encoding="utf-8")).get("companies", {}) if p.exists() else {}
+    return {c for c, v in comp.items() if "金融" in (v.get("i") or "")}
+
+
 def load_fm():
-    """data/fm_hist.json：FinMind 回補的單季資料 {代號: {"2026Q2": [營收, 毛利, 營業利益（仟元）, EPS（元）]}}。"""
-    p = OUT.parent / "fm_hist.json"
-    if not p.exists():
-        return {}
-    comp = json.loads(p.read_text(encoding="utf-8")).get("companies", {})
-    return {c: v.get("q", {}) for c, v in comp.items()}
+    """歷史單季資料 {代號: {"2026Q2": [營收, 毛利, 營業利益（仟元）, EPS（元）]}}。
+    優先用共用財報 data/fin_hist.json（fetch_shared.py 產生），裡面沒有的公司才用舊的 FinMind data/fm_hist.json。"""
+    out = {}
+    for name in ("fm_hist.json", "fin_hist.json"):       # 後面的整家取代前面的
+        p = OUT.parent / name
+        if p.exists():
+            comp = json.loads(p.read_text(encoding="utf-8")).get("companies", {})
+            out.update({c: v.get("q", {}) for c, v in comp.items()})
+    return out
 
 
 def single_eps(r, prev, fq):
     """單季 EPS（元）與是否為推算值。
-    優先順序：FinMind 該季單季數字 > 本季累計減上季累計（自己存的） > 本季累計減 FinMind 前幾季單季加總（推算，標 approx）。"""
+    優先順序：歷史單季資料（load_fm）該季數字 > 本季累計減上季累計（自己存的） > 本季累計減歷史前幾季單季加總（推算，標 approx）。"""
     y, q, cum = r["year"], r["quarter"], r.get("eps")
     fv = (fq.get(f"{y}Q{q}") or [None] * 4)[3]
     if fv is not None:
@@ -199,6 +208,38 @@ def single_eps(r, prev, fq):
     if all(v is not None for v in before):
         return round(cum - sum(before), 2), True
     return None, False
+
+
+def odd_revenue(r):
+    """營業收入明顯不合理：不是整數仟元（例如把 1,594,890 寫成 1.594890），或毛利大於營收。"""
+    rev, gp = r.get("rev"), r.get("gp")
+    return rev is not None and (rev != int(rev) or (gp is not None and gp > 0 and gp > rev))
+
+
+def fix_revenue(records, official, fm=None, fin=()):
+    """檢查營收，必要時改用官方數字；原本的數字留在 rev_raw。金融業（fin）不檢查。
+    官方數字：損益表 official {id: 累計營收}，沒有時用歷史單季加總。
+    (1) 和損益表差 1% 以上 → 用損益表；(2) 明顯不合理 → 用官方數字，還沒有官方數字就先留空（網頁顯示「—」），之後會補上。"""
+    fm = load_fm() if fm is None else fm
+    done = []
+    for r in records.values():
+        if r["code"] in fin:
+            continue
+        rev, off = r.get("rev"), official.get(r["id"])
+        if off is None:
+            q = [(fm.get(r["code"], {}).get(f"{r['year']}Q{k}") or [None])[0] for k in range(1, r["quarter"] + 1)]
+            off = sum(q) if all(v is not None for v in q) and (rev is None or odd_revenue(r)) else None
+        bad = rev is None or odd_revenue(r)
+        if off is not None and off > 0 and (bad or abs(rev - off) > off * 0.01):
+            new = off
+        elif bad and rev is not None:
+            new = None
+        else:
+            continue
+        r.setdefault("rev_raw", rev)
+        r["rev"] = new
+        done.append(f"{r['code']} {r['name']} {r['year']}Q{r['quarter']} 營收 {rev} → {new}")
+    return done
 
 
 def add_single_quarter(records, seed=None, fm=None):
@@ -298,6 +339,7 @@ def main():
                     data["eps"] = old.get("eps")  # 公告沒寫 EPS 時，保留先前（損益表）的數字
                 records[data["id"]] = data
 
+    official = {}
     for market, rows in income:  # 損益表只補「重大訊息沒有的」，有公告時間的資料優先
         for rec in rows:
             data, err = parse_income(rec, market)
@@ -306,6 +348,7 @@ def main():
                 print(f"[略過] {err}", file=sys.stderr)
             if not data:
                 continue
+            official[data["id"]] = data["rev"]
             old = records.get(data["id"])
             if old is None or old["announced"] is None:
                 new += old is None
@@ -317,6 +360,8 @@ def main():
                 if data["eps"] is not None:
                     old["eps"] = data["eps"]
 
+    for line in fix_revenue(records, official, fin=finance_codes()):
+        print(f"[營收修正] {line}")
     add_single_quarter(records)
     out = {
         "updated_at": datetime.now(TW).strftime("%Y-%m-%d %H:%M"),

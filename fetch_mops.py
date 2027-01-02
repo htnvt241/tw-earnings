@@ -174,6 +174,8 @@ def main():
     if st["added"] or st["blocked"] or st["errors"] or st["parse_fail"]:
         now = datetime.now(fe.TW).strftime("%Y-%m-%d %H:%M")
         if st["added"]:
+            for line in fe.fix_revenue(records, {}, fin=fe.finance_codes()):
+                print(f"[營收修正] {line}")
             fe.add_single_quarter(records)
         log.append({"run_at": now, "sources": [{
             "source": "MOPS即時重訊", "rows": len(rows), "added": st["added"],

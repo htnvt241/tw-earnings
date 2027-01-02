@@ -178,7 +178,7 @@ def main():
     fq = {c: v["q"] for c, v in fm.items()}
     check(records, fq)
     if records:  # 重算單季 EPS；資料更新時間（updated_at）不變
-        fe.add_single_quarter(records, fm=fq)
+        fe.add_single_quarter(records)  # 用 load_fm 的順序：共用財報優先
         prev["records"] = sorted(records.values(), key=lambda r: r["announced"] or "", reverse=True)
         fe.OUT.write_text(json.dumps(prev, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
